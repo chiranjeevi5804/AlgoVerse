@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict');
+const {run,CATALOG}=require('../static/algorithms.js');
+let checks=0;const check=(name,fn)=>{fn();checks++;console.log('PASS',name)};
+const data=[30,20,10,25,40,50,5,3,80,60,15,15];
+for(const [lab,items] of Object.entries(CATALOG))for(const [id,name] of items)check(name+' traces and benchmark',()=>{const opts={capacity:23,vertices:5,edges:[[0,1,2],[0,2,7],[1,2,1],[2,3,3],[3,4,4]]};let a=run(lab,id,data,opts),b=run(lab,id,data,{...opts,trace:false});assert(a.frames.length>0);assert.equal(b.frames.length,0);assert.equal(a.result,b.result);assert.equal(a.operations,b.operations);assert(b.elapsed>=0);});
+for(const id of ['min','max','binomial','fibonacci'])check(id+' drain ordering',()=>{let r=run('heap',id,data,{action:'delete'});assert.equal(r.result,'Removal order: '+[...data].sort((a,b)=>id==='max'?b-a:a-b).join(', '));});
+check('hash linear collisions',()=>{let r=run('hash','linear',[1,12,23],{capacity:11});assert.deepEqual(r.state.rows.slice(1,4),[[1],[12],[23]]);});
+check('rehashing retains all inputs',()=>{let r=run('hash','rehash',data,{capacity:3});assert.equal(r.state.rows.flat().length,data.length);});
+for(const id of ['avl','rb','btree','23'])check(id+' search present/absent',()=>{assert.equal(run('tree',id,data,{action:'search',target:25}).result,'Found 25');assert.equal(run('tree',id,data,{action:'search',target:999}).result,'999 not found');});
+check('AVL deletion',()=>{let r=run('tree','avl',[30,20,10,25,40,50,5],{action:'delete',target:20});assert(!JSON.stringify(r.state).includes('"label":"20"'));});
+check('Dijkstra shortest path',()=>assert.deepEqual(run('graph','dijkstra',[],{vertices:4,edges:[[0,1,4],[0,2,1],[2,1,2]]}).state.dist,[0,3,1,'∞']));
+check('Bellman-Ford negative weight',()=>assert.deepEqual(run('graph','bellman',[],{vertices:3,edges:[[0,1,4],[1,2,-2]]}).state.dist,[0,4,2]));
+check('Bellman-Ford negative cycle',()=>assert.match(run('graph','bellman',[],{vertices:3,edges:[[0,1,1],[1,2,-3],[2,1,1]]}).result,/negative cycle/));
+check('Floyd-Warshall all pairs',()=>assert.equal(run('graph','floyd',[],{vertices:3,edges:[[0,1,2],[1,2,3],[0,2,9]]}).state.matrix[0][2],5));
+check('Topological sort cycle detection',()=>assert.match(run('graph','topo',[],{vertices:3,edges:[[0,1,1],[1,0,1]]}).result,/cycle/));
+check('Dijkstra rejects negative weights',()=>assert.throws(()=>run('graph','dijkstra',[],{vertices:2,edges:[[0,1,-1]]}),/nonnegative/));
+console.log(`${checks} checks passed`);
